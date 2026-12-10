@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="PJL Icon">
+  <defs>
+    <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F0F5FF"/>
+    </linearGradient>
+    <linearGradient id="iconBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1452B8"/>
+      <stop offset="100%" stop-color="#0B3B8C"/>
+    </linearGradient>
+    <linearGradient id="iconRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F42A38"/>
+      <stop offset="100%" stop-color="#E11D2A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="104" height="104" rx="24" fill="url(#iconBg)" stroke="#BFDBFE" stroke-width="2.5"/>
+
+  <!-- Monogram P J L -->
+  <g transform="translate(15 15) skewX(-11)">
+    <path d="M5 4h20c9 0 14.2 4.6 13 12.6-1.3 7.8-7.6 12.2-16.8 12.2h-8.8l-3.2 14.2H0L5 4zm8.2 7.8-2.1 9.2h9.2c4 0 6.6-1.5 7.2-4.6.6-3-1.3-4.6-5.3-4.6h-9z" fill="url(#iconBlue)"/>
+    <path d="M44.5 4h10.8l-6.9 29.8c-2.1 9.2-8.6 13.2-19.6 13.2H18.2l2.1-8.8h9.8c5.2 0 7.8-1.7 9-6.9L44.5 4z" fill="url(#iconRed)"/>
+    <path d="M61.5 4h10.8l-7.1 30.8h16.4l-2.1 8.4H52.4L61.5 4z" fill="url(#iconBlue)"/>
+  </g>
+
+  <!-- Container Truck -->
+  <g transform="translate(14 67)">
+    <rect x="0" y="0" width="51" height="18" rx="2.5" fill="url(#iconBlue)"/>
+    <path d="M7.5 3v12M14.5 3v12M21.5 3v12M28.5 3v12M35.5 3v12M42.5 3v12" stroke="#60A5FA" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+    <rect x="0" y="18" width="80" height="3.2" rx="1.5" fill="#E11D2A"/>
+    <path d="M53 3h14.5c2 0 3.6 1 4.6 2.6l5.8 8.1c.7 1 1.1 2.2 1.1 3.5V18H53V3z" fill="#0B3B8C"/>
+    <path d="M57 6h9.2c1 0 1.8.5 2.4 1.3l3.7 5H57V6z" fill="#DBEAFE"/>
+    <circle cx="13.5" cy="22.5" r="4.4" fill="#07255C" stroke="#FFFFFF" stroke-width="1.5"/>
+    <circle cx="25.5" cy="22.5" r="4.4" fill="#07255C" stroke="#FFFFFF" stroke-width="1.5"/>
+    <circle cx="67.5" cy="22.5" r="4.4" fill="#07255C" stroke="#FFFFFF" stroke-width="1.5"/>
+  </g>
+</svg>

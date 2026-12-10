@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" role="img" aria-label="CV Putra Jaya Logistik">
+  <defs>
+    <linearGradient id="pjlBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1452B8"/>
+      <stop offset="100%" stop-color="#0B3B8C"/>
+    </linearGradient>
+    <linearGradient id="pjlRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F42A38"/>
+      <stop offset="100%" stop-color="#E11D2A"/>
+    </linearGradient>
+    <linearGradient id="truckGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B3B8C"/>
+      <stop offset="100%" stop-color="#1E64D8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem Container -->
+  <rect x="2" y="4" width="112" height="88" rx="18" fill="#FFFFFF" stroke="#DBEAFE" stroke-width="2"/>
+
+  <!-- Monogram P J L (Royal Navy Blue & Crimson Red) -->
+  <g transform="translate(14 10) skewX(-11)">
+    <!-- P -->
+    <path d="M5 4h21c9.5 0 15 4.8 13.6 13.2C38.2 25.4 31.6 30 22 30h-9.2l-3.4 15H-0.4L5 4zm8.6 8.2-2.2 9.6h9.6c4.2 0 7-1.6 7.6-4.8.6-3.1-1.4-4.8-5.6-4.8h-9.4z" fill="url(#pjlBlue)"/>
+    <!-- J (Crimson Red with sweeping tail) -->
+    <path d="M47 4h11.2l-7.2 31.2c-2.2 9.6-9 13.8-20.5 13.8H19.4l2.2-9.2h10.2c5.4 0 8.2-1.8 9.4-7.2L47 4z" fill="url(#pjlRed)"/>
+    <!-- L -->
+    <path d="M64.5 4h11.2l-7.4 32.2h17.2l-2.2 8.8H55L64.5 4z" fill="url(#pjlBlue)"/>
+  </g>
+
+  <!-- Stylized Container Truck Icon beneath monogram -->
+  <g transform="translate(14 61)">
+    <!-- Container box with corrugation lines -->
+    <rect x="0" y="0" width="54" height="19" rx="2.5" fill="url(#truckGrad)"/>
+    <path d="M8 3v13M15 3v13M22 3v13M29 3v13M36 3v13M43 3v13M49 3v13" stroke="#60A5FA" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+    <!-- Crimson accent stripe on chassis -->
+    <rect x="0" y="19" width="84" height="3.2" rx="1.5" fill="#E11D2A"/>
+    <!-- Tractor Cab -->
+    <path d="M56 3.5h15.5c2 0 3.7 1.1 4.8 2.8l6.2 8.5c.8 1.1 1.2 2.4 1.2 3.7v.5H56V3.5z" fill="#0B3B8C"/>
+    <!-- Cab Windshield -->
+    <path d="M60 6.5h9.8c1 0 1.9.5 2.5 1.3l4 5.4H60V6.5z" fill="#DBEAFE"/>
+    <!-- Headlight -->
+    <rect x="79.5" y="14.5" width="3.5" height="2.6" rx="1" fill="#FFFFFF"/>
+    <!-- Wheels -->
+    <circle cx="14" cy="23.5" r="4.6" fill="#07255C" stroke="#FFFFFF" stroke-width="1.6"/>
+    <circle cx="14" cy="23.5" r="1.5" fill="#DBEAFE"/>
+    <circle cx="27" cy="23.5" r="4.6" fill="#07255C" stroke="#FFFFFF" stroke-width="1.6"/>
+    <circle cx="27" cy="23.5" r="1.5" fill="#DBEAFE"/>
+    <circle cx="71" cy="23.5" r="4.6" fill="#07255C" stroke="#FFFFFF" stroke-width="1.6"/>
+    <circle cx="71" cy="23.5" r="1.5" fill="#DBEAFE"/>
+  </g>
+
+  <!-- Vertical Corporate Divider -->
+  <rect x="128" y="16" width="2.5" height="64" rx="1.25" fill="#E2E8F0"/>
+  <rect x="128" y="16" width="2.5" height="22" rx="1.25" fill="#E11D2A"/>
+
+  <!-- Company Wordmark -->
+  <text x="144" y="34" fill="#E11D2A" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="2.2">CV PUTRA JAYA LOGISTIK</text>
+  <text x="144" y="60" fill="#0B3B8C" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="900" font-size="23" letter-spacing="-0.6">PUTRA JAYA</text>
+  <text x="144" y="78" fill="#475569" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="10.5" letter-spacing="1.6">CONTAINER TRUCKING &amp; LOGISTICS</text>
+</svg>

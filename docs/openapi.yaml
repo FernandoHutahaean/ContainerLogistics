@@ -1,0 +1,1177 @@
+openapi: 3.1.0
+info:
+  title: Container Trucking & Maintenance API
+  version: 1.0.0
+  description: API Laravel v1. Semua timestamp menggunakan ISO-8601; nilai uang IDR dikirim sebagai string desimal.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Login supir, logout, dan profil akun aktif.
+  - name: Dashboard
+    description: Ringkasan operasional sesuai hak akses role.
+  - name: Dispatch
+    description: Delivery order, kelayakan armada, assignment, dan monitoring perjalanan.
+  - name: Driver
+    description: Tugas supir, verifikasi QR, bukti, event, dan lokasi.
+  - name: Master Data
+    description: Customer, unit, supir, dan kontainer.
+  - name: Maintenance
+    description: Jadwal perawatan, rincian pekerjaan, dan release check.
+  - name: Finance
+    description: Invoice, sumber biaya, pembayaran, dan PDF.
+  - name: Payments
+    description: Reversal pembayaran.
+  - name: Reports
+    description: Laporan operasi, piutang, dan ekspor privat.
+  - name: Notifications
+    description: Notifikasi akun aktif.
+paths:
+  /auth/login:
+    post:
+      operationId: loginDriver
+      tags: [Auth]
+      security: []
+      summary: Login aplikasi supir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, device_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, maxLength: 200 }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200': { description: Token dan profil supir }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: postAuthLogout
+      summary: Cabut token aktif supir
+      responses:
+        '204': { description: Token dicabut }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: Profil akun aktif
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Profil aman sesuai role }
+  /driver/jobs:
+    get:
+      tags: [Driver]
+      operationId: getDriverJobs
+      summary: Daftar perjalanan milik supir aktif
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [active, history, all] } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/TripStatus' } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Daftar tugas dan pagination }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /driver/jobs/{trip}:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+    get:
+      tags: [Driver]
+      operationId: getDriverJobsByTrip
+      summary: Detail perjalanan milik supir
+      responses:
+        '200': { description: 'Detail, requirements, histori, bukti, dan lokasi' }
+        '404': { description: Trip tidak ditemukan atau bukan milik akun }
+  /driver/jobs/{trip}/qr-verifications:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Driver]
+      operationId: postDriverJobsByTripQrVerifications
+      summary: Verifikasi token QR kontainer pada server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qr_token, version]
+              properties:
+                qr_token: { type: string, minLength: 32, maxLength: 200 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: QR cocok dan terikat versi penugasan }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /driver/jobs/{trip}/status:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Driver]
+      operationId: postDriverJobsByTripStatus
+      summary: Transisi status server-authoritative dan idempotent
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_status, version, client_event_id]
+              properties:
+                to_status: { type: string, enum: [accepted, in_transit, arrived, completed] }
+                version: { type: integer, minimum: 1 }
+                client_event_id: { type: string, format: uuid }
+                client_occurred_at: { type: string, format: date-time }
+                notes: { type: string, maxLength: 2000 }
+      responses:
+        '200': { description: 'Status baru, versi, dan timeline' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /driver/jobs/{trip}/proofs:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Driver]
+      operationId: postDriverJobsByTripProofs
+      summary: Upload bukti; foto JPEG/PNG/WebP maksimal 5 MB, PDF hanya untuk POD maksimal 10 MB
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, file, client_event_id]
+              properties:
+                kind: { type: string, enum: [initial_photo, pod, final_photo] }
+                file: { type: string, format: binary }
+                recipient_name: { type: string, minLength: 2, maxLength: 100, description: Required when kind is pod. }
+                notes: { type: string, maxLength: 2000 }
+                client_event_id: { type: string, format: uuid }
+      responses:
+        '201': { description: Bukti tersimpan privat }
+        '200': { description: Bukti idempotent yang sudah tersimpan }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /delivery-orders:
+    get:
+      tags: [Dispatch]
+      operationId: getDeliveryOrders
+      summary: Daftar DO terfilter (owner/admin/dispatcher)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [draft, confirmed, in_progress, completed, cancelled] } }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Daftar DO }
+    post:
+      tags: [Dispatch]
+      operationId: postDeliveryOrders
+      summary: Buat DO draft beserta detail
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/DeliveryOrderInput' }
+      responses:
+        '201': { description: DO draft }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardSummary
+      summary: Ringkasan metrik sesuai role akun
+      responses:
+        '200': { description: Metrik dan tanggal bisnis }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /availability:
+    get:
+      tags: [Dispatch]
+      operationId: getAvailability
+      summary: Periksa kelayakan armada untuk rentang perjalanan
+      parameters:
+        - { name: start, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: end, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: size, in: query, required: true, schema: { type: string, enum: [20ft, 40ft, 40hc] } }
+      responses:
+        '200': { description: 'Status unit, supir, dan kontainer beserta alasan tidak tersedia' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /trips:
+    get:
+      tags: [Dispatch]
+      operationId: getTrips
+      summary: Daftar perjalanan untuk monitoring dispatch (owner/admin/dispatcher)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/TripStatus' } }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Daftar perjalanan dan pagination }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /trips/{trip}:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    get:
+      tags: [Dispatch]
+      operationId: getTripsByTrip
+      summary: Detail perjalanan untuk monitoring (owner/admin/dispatcher)
+      responses:
+        '200': { description: 'Perjalanan, histori, bukti, lokasi, dan assignment' }
+        '404': { description: Perjalanan tidak ditemukan }
+  /trips/{trip}/cancel:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Dispatch]
+      operationId: postTripsByTripCancel
+      summary: Batalkan perjalanan sebelum berangkat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version, reason], properties: { version: { type: integer, minimum: 1 }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '200': { description: Perjalanan dibatalkan }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /trips/{trip}/close-exception:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Dispatch]
+      operationId: postTripsByTripCloseException
+      summary: Tutup perjalanan aktif sebagai gagal dengan alasan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version, reason], properties: { version: { type: integer, minimum: 1 }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '200': { description: Pengecualian dicatat dan perjalanan ditutup }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /trips/{trip}/reassign:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Dispatch]
+      operationId: postTripsByTripReassign
+      summary: Ganti supir, truk, kontainer, atau jadwal sebelum berangkat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripReassignment' }
+      responses:
+        '200': { description: Assignment baru dan versi meningkat }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /delivery-orders/{delivery_order}:
+    parameters:
+      - { name: delivery_order, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Dispatch]
+      operationId: getDeliveryOrdersByDeliveryOrder
+      summary: Detail DO, item, jumlah trip, dan status
+      responses:
+        '200': { description: Detail DO dan item terkait }
+        '404': { description: DO tidak ditemukan }
+    patch:
+      tags: [Dispatch]
+      operationId: patchDeliveryOrdersByDeliveryOrder
+      summary: Ubah draft DO menggunakan optimistic version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryOrderUpdate' }
+      responses:
+        '200': { description: DO diperbarui }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      tags: [Dispatch]
+      operationId: putDeliveryOrdersByDeliveryOrder
+      summary: Ubah draft DO menggunakan optimistic version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryOrderUpdate' }
+      responses:
+        '200': { description: DO diperbarui }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /delivery-orders/{deliveryOrder}/confirm:
+    parameters:
+      - { name: deliveryOrder, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dispatch]
+      operationId: postDeliveryOrdersByDeliveryOrderConfirm
+      summary: Konfirmasi draft DO
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [expected_version], properties: { expected_version: { type: integer, minimum: 1 } } }
+      responses:
+        '200': { description: DO terkonfirmasi }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /delivery-orders/{deliveryOrder}/cancel:
+    parameters:
+      - { name: deliveryOrder, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dispatch]
+      operationId: postDeliveryOrdersByDeliveryOrderCancel
+      summary: Batalkan DO jika tidak memiliki perjalanan aktif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [expected_version, reason], properties: { expected_version: { type: integer, minimum: 1 }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '200': { description: DO dibatalkan }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /customers:
+    get:
+      tags: [Master Data]
+      operationId: getCustomers
+      summary: Daftar customer dan data penagihan (owner/admin/dispatcher/finance)
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Customer terpaginasikan }
+    post:
+      tags: [Master Data]
+      operationId: postCustomers
+      summary: Buat customer (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerCreate' }
+      responses:
+        '201': { description: Customer dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /customers/{id}:
+    parameters: [{ $ref: '#/components/parameters/ResourceId' }]
+    patch:
+      tags: [Master Data]
+      operationId: patchCustomersById
+      summary: Ubah customer (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerUpdate' }
+      responses:
+        '200': { description: Customer diperbarui }
+        '404': { description: Customer tidak ditemukan }
+  /units:
+    get:
+      tags: [Master Data]
+      operationId: getUnits
+      summary: Daftar truk dan dokumen kendaraan (owner/admin/dispatcher/maintenance)
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Truk terpaginasikan }
+    post:
+      tags: [Master Data]
+      operationId: postUnits
+      summary: Buat truk (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: Truk dibuat }
+  /units/{id}:
+    parameters: [{ $ref: '#/components/parameters/ResourceId' }]
+    patch:
+      tags: [Master Data]
+      operationId: patchUnitsById
+      summary: Ubah status dan dokumen truk (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnitUpdate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Truk diperbarui }
+  /drivers:
+    get:
+      tags: [Master Data]
+      operationId: getDrivers
+      summary: Daftar supir dan kelayakan SIM (owner/admin/dispatcher)
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Supir terpaginasikan tanpa nomor SIM sensitif }
+    post:
+      tags: [Master Data]
+      operationId: postDrivers
+      summary: Buat akun supir dan profil (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: Profil supir dibuat }
+  /drivers/{id}:
+    parameters: [{ $ref: '#/components/parameters/ResourceId' }]
+    patch:
+      tags: [Master Data]
+      operationId: patchDriversById
+      summary: Ubah profil supir (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverUpdate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Supir diperbarui }
+  /containers:
+    get:
+      tags: [Master Data]
+      operationId: getContainers
+      summary: Daftar kontainer dan status kelayakan (owner/admin/dispatcher)
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Kontainer terpaginasikan tanpa token QR }
+    post:
+      tags: [Master Data]
+      operationId: postContainers
+      summary: Buat kontainer dan terbitkan QR token sekali (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContainerCreate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '201': { description: Kontainer serta token QR awal }
+  /containers/{id}:
+    parameters: [{ $ref: '#/components/parameters/ResourceId' }]
+    patch:
+      tags: [Master Data]
+      operationId: patchContainersById
+      summary: Ubah status dan lokasi kontainer (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContainerUpdate' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Kontainer diperbarui }
+  /driver/jobs/{trip}/events:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Driver]
+      operationId: postDriverJobsByTripEvents
+      summary: Catat kegiatan operasional perjalanan secara idempotent
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, client_event_id]
+              properties:
+                kind: { type: string, enum: [depot_arrival, loading, rest, breakdown, unloading, other] }
+                client_event_id: { type: string, format: uuid }
+                location_label: { type: string, maxLength: 180 }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                started_at: { type: string, format: date-time }
+                ended_at: { type: string, format: date-time }
+                notes: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: Kegiatan tersimpan }
+        '200': { description: Kegiatan idempotent yang sudah tersimpan }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /driver/jobs/{trip}/locations:
+    parameters: [{ $ref: '#/components/parameters/TripId' }]
+    post:
+      tags: [Driver]
+      operationId: postDriverJobsByTripLocations
+      summary: Sinkronkan batch titik lokasi perjalanan aktif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locations]
+              properties:
+                locations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [latitude, longitude, recorded_at, client_event_id]
+                    properties:
+                      latitude: { type: number, minimum: -90, maximum: 90 }
+                      longitude: { type: number, minimum: -180, maximum: 180 }
+                      accuracy_m: { type: number, minimum: 0, maximum: 100000 }
+                      speed_kph: { type: number, minimum: 0, maximum: 300 }
+                      recorded_at: { type: string, format: date-time }
+                      client_event_id: { type: string, format: uuid }
+      responses:
+        '202': { description: Titik lokasi diterima atau duplikat idempotent diabaikan }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /proofs/{proof}/download:
+    get:
+      tags: [Driver]
+      operationId: getProofsByProofDownload
+      summary: Unduh bukti privat; supir pemilik atau staff owner/admin/dispatcher/maintenance
+      parameters:
+        - { name: proof, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Berkas bukti, content type mengikuti upload' }
+        '404': { description: Bukti tidak ditemukan atau tidak berwenang }
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: getNotifications
+      summary: Daftar notifikasi akun aktif (25 per halaman)
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Notifikasi milik akun dan pagination }
+  /notifications/{notification}/read:
+    post:
+      tags: [Notifications]
+      operationId: postNotificationsByNotificationRead
+      summary: Tandai notifikasi milik akun sebagai sudah dibaca
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Notifikasi ditandai dibaca }
+        '404': { description: Notifikasi tidak ditemukan }
+  /delivery-order-items/{item}/assignments:
+    post:
+      tags: [Dispatch]
+      operationId: postDeliveryOrderItemsByItemAssignments
+      summary: Buat perjalanan dan kunci resource terjadwal
+      parameters:
+        - { name: item, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignmentInput' }
+      responses:
+        '201': { description: Perjalanan ditugaskan }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances:
+    get:
+      tags: [Maintenance]
+      operationId: getMaintenances
+      summary: Daftar jadwal dan biaya maintenance (owner/admin/maintenance)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [scheduled, in_progress, completed, cancelled] } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Maintenance terfilter }
+    post:
+      tags: [Maintenance]
+      operationId: postMaintenances
+      summary: Jadwalkan pekerjaan pada truk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceCreate' }
+      responses:
+        '201': { description: Jadwal dibuat }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances/{maintenance}:
+    parameters:
+      - { name: maintenance, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Maintenance]
+      operationId: getMaintenancesByMaintenance
+      summary: Detail work order dan item pekerjaan
+      responses:
+        '200': { description: 'Work order, truk, dan rincian biaya' }
+        '404': { description: Maintenance tidak ditemukan }
+    patch:
+      tags: [Maintenance]
+      operationId: patchMaintenancesByMaintenance
+      summary: Ubah jadwal maintenance menggunakan version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceUpdate' }
+      responses:
+        '200': { description: Jadwal diperbarui }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances/{maintenance}/start:
+    parameters:
+      - { name: maintenance, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Maintenance]
+      operationId: postMaintenancesByMaintenanceStart
+      summary: Mulai work order dan blokir truk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceStart' }
+      responses:
+        '200': { description: Maintenance berstatus in_progress }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances/{maintenance}/items:
+    parameters:
+      - { name: maintenance, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Maintenance]
+      operationId: putMaintenancesByMaintenanceItems
+      summary: Ganti daftar pekerjaan dan hitung biaya aktual (maintenance only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceItems' }
+      responses:
+        '200': { description: Rincian biaya tersimpan }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances/{maintenance}/cancel:
+    parameters:
+      - { name: maintenance, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Maintenance]
+      operationId: postMaintenancesByMaintenanceCancel
+      summary: Batalkan work order dengan alasan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version, reason], properties: { version: { type: integer, minimum: 1 }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '200': { description: Maintenance dibatalkan dan truk dilepas }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /maintenances/{maintenance}/complete:
+    post:
+      tags: [Maintenance]
+      operationId: postMaintenancesByMaintenanceComplete
+      summary: Finalisasi biaya aktual dan release check (maintenance only)
+      parameters:
+        - { name: maintenance, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceComplete' }
+      responses:
+        '200': { description: Maintenance selesai dan resource dilepas }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/billable-sources:
+    get:
+      tags: [Finance]
+      operationId: getInvoicesBillableSources
+      summary: Perjalanan completed dengan POD yang belum diklaim
+      parameters:
+        - { name: delivery_order_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Sumber biaya siap invoice }
+  /invoices:
+    get:
+      tags: [Finance]
+      operationId: getInvoices
+      summary: Daftar invoice (owner/admin/finance; admin menerima ringkasan tanpa rincian billing)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [draft, issued, void] } }
+        - { $ref: '#/components/parameters/Pagination' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Invoice dan ringkasan pembayaran }
+    post:
+      tags: [Finance]
+      operationId: postInvoices
+      summary: Buat draft invoice dari sumber terpilih
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceCreate' }
+      responses:
+        '201': { description: Draft dan total dihitung server }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{invoice}:
+    parameters:
+      - { name: invoice, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Finance]
+      operationId: getInvoicesByInvoice
+      summary: Detail invoice, snapshot, pembayaran, dan outstanding (owner/finance)
+      responses:
+        '200': { description: Detail invoice sesuai hak akses }
+        '404': { description: Invoice tidak ditemukan }
+    patch:
+      tags: [Finance]
+      operationId: patchInvoicesByInvoice
+      summary: Ubah draft invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceUpdate' }
+      responses:
+        '200': { description: Draft diperbarui dengan total hitung ulang }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{invoice}/pdf:
+    get:
+      tags: [Finance]
+      operationId: getInvoicesByInvoicePdf
+      summary: Unduh PDF invoice terbit dari snapshot
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: PDF invoice }
+        '404': { description: Invoice belum terbit atau tidak ditemukan }
+  /invoices/{invoice}/void:
+    post:
+      tags: [Finance]
+      operationId: postInvoicesByInvoiceVoid
+      summary: Void invoice dengan alasan dan versi
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version, reason], properties: { version: { type: integer, minimum: 1 }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '200': { description: Invoice di-void dan klaim sumber dilepas }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{invoice}/issue:
+    post:
+      tags: [Finance]
+      operationId: postInvoicesByInvoiceIssue
+      summary: Terbitkan invoice dan simpan snapshot
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionInput' }
+      responses:
+        '200': { description: Invoice terbit }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{invoice}/payments:
+    post:
+      tags: [Finance]
+      operationId: postInvoicesByInvoicePayments
+      summary: Catat pembayaran parsial
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201': { description: Pembayaran dan outstanding terbaru }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /payments/{payment}/reversals:
+    post:
+      tags: [Payments]
+      operationId: postPaymentsByPaymentReversals
+      summary: Catat reversal pembayaran parsial dengan alasan
+      parameters:
+        - { name: payment, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount, reason], properties: { amount: { type: string, pattern: '^\\d{1,14}(\\.\\d{1,2})?$' }, reason: { type: string, minLength: 3, maxLength: 2000 } } }
+      responses:
+        '201': { description: Reversal tersimpan dan outstanding berubah }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reports/operations:
+    get:
+      tags: [Reports]
+      operationId: getReportsOperations
+      summary: Laporan perjalanan, KPI, dan biaya maintenance (owner/admin/dispatcher/maintenance)
+      parameters:
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/TripStatus' } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Laporan JSON atau CSV dengan formula escaping }
+  /reports/receivables:
+    get:
+      tags: [Reports]
+      operationId: getReportsReceivables
+      summary: Aging piutang berdasarkan outstanding neto (owner/finance)
+      parameters:
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Aging JSON atau CSV }
+  /exports:
+    post:
+      tags: [Reports]
+      operationId: postExports
+      summary: Jadwalkan ekspor CSV privat secara asynchronous
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_type, date_from, date_to]
+              properties:
+                report_type: { type: string, enum: [operations, receivables] }
+                date_from: { type: string, format: date }
+                date_to: { type: string, format: date }
+                status: { $ref: '#/components/schemas/TripStatus' }
+      responses:
+        '202': { description: Export queued; response contains status resource }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/{export}:
+    get:
+      tags: [Reports]
+      operationId: getExportsByExport
+      summary: Status ekspor milik peminta
+      parameters:
+        - { name: export, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Queued, processing, completed, failed, atau expired; download_url null setelah kedaluwarsa' }
+        '404': { description: Ekspor bukan milik akun aktif }
+  /exports/{export}/download:
+    get:
+      tags: [Reports]
+      operationId: getExportsByExportDownload
+      summary: Unduh hasil CSV privat sebelum kedaluwarsa
+      parameters:
+        - { name: export, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Berkas CSV }
+        '404': { description: 'Ekspor belum selesai, kedaluwarsa, atau bukan milik akun' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Pagination:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100 }
+    TripId:
+      name: trip
+      in: path
+      required: true
+      schema: { type: integer }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    VersionInput:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+    AssignmentInput:
+      type: object
+      required: [unit_id, driver_id, container_id, planned_start_at, planned_end_at, expected_do_version]
+      properties:
+        unit_id: { type: integer, minimum: 1 }
+        driver_id: { type: integer, minimum: 1 }
+        container_id: { type: integer, minimum: 1 }
+        planned_start_at: { type: string, format: date-time }
+        planned_end_at: { type: string, format: date-time, description: Must be later than planned_start_at. }
+        expected_do_version: { type: integer, minimum: 1 }
+    TripReassignment:
+      type: object
+      required: [version, unit_id, driver_id, container_id, planned_start_at, planned_end_at]
+      properties:
+        version: { type: integer, minimum: 1 }
+        unit_id: { type: integer, minimum: 1 }
+        driver_id: { type: integer, minimum: 1 }
+        container_id: { type: integer, minimum: 1 }
+        planned_start_at: { type: string, format: date-time }
+        planned_end_at: { type: string, format: date-time, description: Must be later than planned_start_at. }
+    MaintenanceCreate:
+      type: object
+      required: [unit_id, type, scheduled_start_at, scheduled_end_at, complaint]
+      properties:
+        unit_id: { type: integer, minimum: 1 }
+        type: { type: string, enum: [preventive, corrective] }
+        scheduled_start_at: { type: string, format: date-time }
+        scheduled_end_at: { type: string, format: date-time, description: Must be later than scheduled_start_at. }
+        complaint: { type: string, minLength: 3, maxLength: 5000 }
+        estimated_cost: { type: [string, 'null'], pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+    MaintenanceUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        scheduled_start_at: { type: string, format: date-time }
+        scheduled_end_at: { type: string, format: date-time }
+        complaint: { type: string, maxLength: 5000 }
+        estimated_cost: { type: string, pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+    MaintenanceStart:
+      type: object
+      required: [version, odometer_km]
+      properties:
+        version: { type: integer, minimum: 1 }
+        odometer_km: { type: integer, minimum: 0 }
+    MaintenanceItems:
+      type: object
+      required: [version, items]
+      properties:
+        version: { type: integer, minimum: 1 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [work_description, quantity, parts_unit_price, labor_cost]
+            properties:
+              work_description: { type: string, maxLength: 180 }
+              spare_part_name: { type: [string, 'null'], maxLength: 160 }
+              quantity: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+              parts_unit_price: { type: string, pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+              labor_cost: { type: string, pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+              notes: { type: [string, 'null'], maxLength: 2000 }
+    MaintenanceComplete:
+      type: object
+      required: [version, release_check_passed]
+      properties:
+        version: { type: integer, minimum: 1 }
+        release_check_passed: { type: boolean, const: true }
+        actual_end_at: { type: [string, 'null'], format: date-time }
+        odometer_km: { type: [integer, 'null'], minimum: 0 }
+        next_due_date: { type: [string, 'null'], format: date }
+        next_due_odometer_km: { type: [integer, 'null'], minimum: 0 }
+    InvoiceCreate:
+      type: object
+      required: [delivery_order_id, trip_ids, due_date]
+      properties:
+        delivery_order_id: { type: integer, minimum: 1 }
+        trip_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        billable_charge_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        discount_amount: { type: [string, 'null'], pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+        tax_rate_bps: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+    InvoiceUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        discount_amount: { type: string, pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$' }
+        tax_rate_bps: { type: integer, minimum: 0, maximum: 10000 }
+    PaymentInput:
+      type: object
+      required: [amount, paid_at, method]
+      properties:
+        amount: { type: string, pattern: '^[0-9]{1,14}([.][0-9]{1,2})?$', description: Must be greater than zero. }
+        paid_at: { type: string, format: date-time }
+        method: { type: string, enum: [bank_transfer, cash, cheque, other] }
+        reference: { type: string, maxLength: 120 }
+    CustomerCreate:
+      type: object
+      required: [code, name, billing_address, phone]
+      properties:
+        code: { type: string, maxLength: 30 }
+        name: { type: string, maxLength: 160 }
+        billing_address: { type: string, maxLength: 5000 }
+        phone: { type: string, maxLength: 25 }
+        email: { type: [string, 'null'], format: email, maxLength: 255 }
+        tax_number: { type: [string, 'null'], maxLength: 64 }
+    CustomerUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 160 }
+        billing_address: { type: string, maxLength: 5000 }
+        phone: { type: string, maxLength: 25 }
+        email: { type: [string, 'null'], format: email, maxLength: 255 }
+        tax_number: { type: [string, 'null'], maxLength: 64 }
+        is_active: { type: boolean }
+    UnitCreate:
+      type: object
+      required: [code, license_plate, supported_container_size, odometer_km, inspection_valid_until, registration_valid_until]
+      properties:
+        code: { type: string, maxLength: 30 }
+        license_plate: { type: string, maxLength: 20 }
+        supported_container_size: { type: string, enum: [20ft, 40ft, 40hc] }
+        odometer_km: { type: integer, minimum: 0 }
+        inspection_valid_until: { type: string, format: date }
+        registration_valid_until: { type: string, format: date }
+    UnitUpdate:
+      type: object
+      properties:
+        license_plate: { type: string, maxLength: 20 }
+        supported_container_size: { type: string, enum: [20ft, 40ft, 40hc] }
+        administrative_status: { type: string, enum: [active, inactive, retired] }
+        odometer_km: { type: integer, minimum: 0 }
+        inspection_valid_until: { type: [string, 'null'], format: date }
+        registration_valid_until: { type: [string, 'null'], format: date }
+    DriverCreate:
+      type: object
+      required: [name, email, password, employee_code, phone, license_number, license_type, license_expires_at]
+      properties:
+        name: { type: string, maxLength: 160 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 12, maxLength: 200 }
+        employee_code: { type: string, maxLength: 30 }
+        phone: { type: string, maxLength: 25 }
+        license_number: { type: string, maxLength: 64 }
+        license_type: { type: string, maxLength: 20 }
+        license_expires_at: { type: string, format: date }
+    DriverUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 160 }
+        phone: { type: string, maxLength: 25 }
+        license_expires_at: { type: string, format: date }
+        is_active: { type: boolean }
+    ContainerCreate:
+      type: object
+      required: [number, size]
+      properties:
+        number: { type: string, maxLength: 30 }
+        size: { type: string, enum: [20ft, 40ft, 40hc] }
+        current_location: { type: [string, 'null'], maxLength: 160 }
+    ContainerUpdate:
+      type: object
+      properties:
+        size: { type: string, enum: [20ft, 40ft, 40hc] }
+        condition_status: { type: string, enum: [good, damaged, under_repair, retired] }
+        current_location: { type: [string, 'null'], maxLength: 160 }
+        is_active: { type: boolean }
+    DeliveryOrderFields:
+      type: object
+      properties:
+        customer_id: { type: integer, minimum: 1 }
+        sumber_do: { type: string, enum: [perusahaan_pengirim, internal_pjl], default: perusahaan_pengirim }
+        no_do_perusahaan: { type: [string, 'null'], maxLength: 100 }
+        file_do_perusahaan: { type: string, format: binary, description: Optional PDF/JPG/JPEG/PNG, max 10 MB. }
+        lokasi_pickup_depo: { type: [string, 'null'], maxLength: 200 }
+        kota_tujuan: { type: [string, 'null'], maxLength: 150 }
+        nama_kapal: { type: [string, 'null'], maxLength: 120 }
+        tgl_tiba: { type: [string, 'null'], format: date }
+        no_bl: { type: [string, 'null'], maxLength: 100 }
+        no_aju: { type: [string, 'null'], maxLength: 100 }
+        party_kontainer: { type: [string, 'null'], maxLength: 50 }
+        qty_packages: { type: [integer, 'null'], minimum: 0 }
+        qty_metric_ton: { type: [number, 'null'], minimum: 0, multipleOf: 0.01 }
+        nomor_kontainer: { type: [string, 'null'], pattern: '^[A-Z]{4}[0-9]{6,7}$', maxLength: 11, description: May remain empty until driver starts trip. }
+        nomor_segel: { type: [string, 'null'], maxLength: 80 }
+        nomor_npe: { type: [string, 'null'], maxLength: 80 }
+        order_date: { type: string, format: date }
+        origin_name: { type: string, maxLength: 150 }
+        origin_address: { type: string, maxLength: 5000 }
+        destination_name: { type: string, maxLength: 150 }
+        destination_address: { type: string, maxLength: 5000 }
+        planned_start_at: { type: string, format: date-time }
+        planned_end_at: { type: string, format: date-time, description: Must be later than planned_start_at. }
+        notes: { type: [string, 'null'], maxLength: 5000 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [cargo_type, container_size, quantity, unit_price]
+            properties:
+              cargo_type: { type: string, maxLength: 120 }
+              container_size: { type: string, enum: [20ft, 40ft, 40hc] }
+              quantity: { type: integer, minimum: 1, maximum: 1000 }
+              unit_price: { type: string, pattern: '^[0-9]{1,16}([.][0-9]{1,2})?$', description: Send decimal string to preserve IDR precision. }
+    DeliveryOrderInput:
+      allOf:
+        - $ref: '#/components/schemas/DeliveryOrderFields'
+        - type: object
+          required: [customer_id, order_date, origin_name, origin_address, destination_name, destination_address, planned_start_at, planned_end_at, items]
+    DeliveryOrderUpdate:
+      allOf:
+        - $ref: '#/components/schemas/DeliveryOrderFields'
+        - type: object
+          required: [expected_version]
+          properties:
+            expected_version: { type: integer, minimum: 1 }
+    TripStatus:
+      type: string
+      enum: [assigned, accepted, in_transit, arrived, completed, cancelled, failed]
+    ApiError:
+      type: object
+      required: [message, code]
+      properties:
+        message: { type: string }
+        code: { type: string }
+        errors: { type: object }
+        request_id: { type: string }
+  responses:
+    Unauthorized:
+      description: Token tidak valid atau tidak ada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Role tidak berwenang
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: 'Konflik versi, transisi, jadwal, atau idempotensi'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ValidationError:
+      description: Validasi request gagal
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }

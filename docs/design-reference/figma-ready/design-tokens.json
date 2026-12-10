@@ -1,0 +1,31 @@
+{
+  "color": {
+    "brand.navy": "#12304A",
+    "brand.blue": "#2563EB",
+    "canvas": "#F4F7FB",
+    "surface": "#FFFFFF",
+    "text.primary": "#172B4D",
+    "text.secondary": "#52627A",
+    "border": "#DCE3EC",
+    "success.text": "#166534",
+    "success.surface": "#DCFCE7",
+    "warning.text": "#92400E",
+    "warning.surface": "#FEF3C7",
+    "danger.text": "#991B1B",
+    "danger.surface": "#FEE2E2",
+    "info.text": "#1E40AF",
+    "info.surface": "#DBEAFE"
+  },
+  "font": {
+    "display": "Manrope",
+    "body": "Manrope",
+    "utility": "DM Mono"
+  },
+  "spacingPx": [4, 8, 12, 16, 24, 32, 40, 48],
+  "radiusPx": {
+    "control": 8,
+    "card": 12,
+    "dialog": 20
+  },
+  "minimumTouchTargetPx": 48
+}

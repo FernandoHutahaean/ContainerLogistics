@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1000" viewBox="0 0 1440 1000">
+  <title>CV Putra Jaya Logistik - Admin Operations Dashboard</title>
+  <defs>
+    <linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E3EEF2"/><stop offset="1" stop-color="#D7E5E8"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#12304A" flood-opacity=".08"/></filter>
+    <style>
+      text{font-family:Manrope,Arial,sans-serif;fill:#172B4D}.mono{font-family:'DM Mono',monospace;letter-spacing:1.2px}.muted{fill:#52627A}.white{fill:#fff}.small{font-size:12px}.tiny{font-size:10px}.body{font-size:14px}.label{font-size:13px;font-weight:700}.title{font-size:30px;font-weight:800;letter-spacing:-1px}.card{fill:#fff;stroke:#DCE3EC}.line{stroke:#DCE3EC}
+    </style>
+  </defs>
+  <rect width="1440" height="1000" fill="#F4F7FB"/>
+  <g id="sidebar">
+    <rect width="252" height="1000" fill="#12304A"/>
+    <rect x="24" y="24" width="42" height="42" rx="12" fill="#fff"/><text x="45" y="51" text-anchor="middle" font-size="16" font-weight="900">PJ</text>
+    <text x="78" y="42" class="white" font-size="13" font-weight="800">CV Putra Jaya</text><text x="78" y="59" fill="#A9BED0" font-size="10">LOGISTIK</text>
+    <text x="26" y="112" fill="#91A9BE" class="mono tiny">WORKSPACE</text>
+    <rect x="16" y="128" width="220" height="46" rx="10" fill="#2563EB"/>
+    <rect x="32" y="144" width="14" height="14" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M34 150h10M39 146v9" stroke="#fff" stroke-width="1.6"/><text x="60" y="157" class="white body" font-weight="700">Ringkasan</text>
+    <g fill="#C7D5E1" font-size="13">
+      <text x="60" y="209">Delivery Order</text><text x="60" y="255">Perjalanan</text><text x="60" y="301">Pelanggan</text>
+    </g>
+    <g stroke="#B9CBDA" stroke-width="1.6" fill="none">
+      <path d="M33 195h16v13H33zM36 192h10v3M34 201h3m5 0h4"/><path d="M33 239l8-5 8 5v14H33zM37 246h8"/><circle cx="41" cy="287" r="7"/><path d="M29 303c2-7 6-10 12-10s10 3 12 10"/>
+    </g>
+    <text x="26" y="350" fill="#91A9BE" class="mono tiny">SUMBER DAYA</text>
+    <g fill="#C7D5E1" font-size="13"><text x="60" y="395">Armada</text><text x="60" y="441">Supir</text><text x="60" y="487">Kontainer</text><text x="60" y="533">Maintenance</text></g>
+    <g stroke="#B9CBDA" stroke-width="1.6" fill="none"><path d="M30 382h21v10H30zM34 392v5m13-5v5M33 385h5"/><circle cx="40" cy="436" r="5"/><path d="M30 449c1-6 4-9 10-9s9 3 10 9"/><path d="M31 476h19v14H31zM35 480v6m5-6v6m5-6v6"/><path d="M39 518l-7 14h6l-2 7 10-14h-6l2-7z"/></g>
+    <text x="26" y="580" fill="#91A9BE" class="mono tiny">KEUANGAN</text><text x="60" y="625" fill="#C7D5E1" font-size="13">Invoice</text><text x="60" y="671" fill="#C7D5E1" font-size="13">Laporan</text>
+    <path d="M32 611h17v19H32zM36 616h9m-9 4h9m-9 4h6" fill="none" stroke="#B9CBDA" stroke-width="1.5"/><path d="M32 657h17v13H32zM35 654h11v3" fill="none" stroke="#B9CBDA" stroke-width="1.5"/>
+    <line x1="20" y1="920" x2="232" y2="920" stroke="#31516A"/>
+    <circle cx="47" cy="956" r="18" fill="#294A64"/><circle cx="47" cy="950" r="5" fill="#DDE8F0"/><path d="M37 965c2-7 5-10 10-10s8 3 10 10" fill="#DDE8F0"/>
+    <text x="76" y="953" class="white small" font-weight="700">Admin Operasional</text><text x="76" y="970" fill="#9EB3C5" class="tiny">Akun aktif</text>
+  </g>
+  <g id="main-content">
+    <g id="topbar">
+      <text x="292" y="50" class="mono tiny muted">OPERATIONS / OVERVIEW</text>
+      <text x="292" y="91" class="title">Ringkasan operasional</text>
+      <text x="292" y="119" class="body muted">Pantau pengiriman, armada, dan lokasi supir dalam satu ruang kerja.</text>
+      <rect x="1194" y="42" width="194" height="44" rx="10" fill="#fff" stroke="#DCE3EC"/><circle cx="1217" cy="64" r="5" fill="#16A36A"/><text x="1231" y="68" class="small" font-weight="700">Sinkron ke server</text>
+    </g>
+    <g id="summary-cards" filter="url(#shadow)">
+      <rect x="292" y="150" width="258" height="116" rx="14" class="card"/><rect x="312" y="170" width="42" height="42" rx="12" fill="#EAF1FF"/><path d="M326 179h14v23h-14zM329 185h8m-8 5h8m-8 5h6" fill="none" stroke="#2563EB" stroke-width="1.8"/><text x="368" y="185" class="small muted">DO aktif</text><text x="368" y="221" font-size="30" font-weight="800">18</text><text x="312" y="247" class="tiny muted">Perlu dispatch atau pemantauan</text>
+      <rect x="568" y="150" width="258" height="116" rx="14" class="card"/><rect x="588" y="170" width="42" height="42" rx="12" fill="#EAF1FF"/><path d="M595 194h25l-3-10h-15l-7 10zM599 194v6m17-6v6M600 200h3m10 0h3" fill="none" stroke="#2563EB" stroke-width="1.8"/><text x="644" y="185" class="small muted">Dalam perjalanan</text><text x="644" y="221" font-size="30" font-weight="800">07</text><text x="588" y="247" class="tiny muted">Lokasi dibagikan secara aktif</text>
+      <rect x="844" y="150" width="258" height="116" rx="14" class="card"/><rect x="864" y="170" width="42" height="42" rx="12" fill="#E8F7EF"/><path d="M874 194h22v5h-22zM877 189v5m16-5v5M879 185h12v4h-12z" fill="none" stroke="#168657" stroke-width="1.8"/><text x="920" y="185" class="small muted">Armada tersedia</text><text x="920" y="221" font-size="30" font-weight="800">12</text><text x="864" y="247" class="tiny muted">Siap untuk jadwal baru</text>
+      <rect x="1120" y="150" width="268" height="116" rx="14" class="card"/><rect x="1140" y="170" width="42" height="42" rx="12" fill="#FFF4DE"/><path d="M1151 180l-7 14h7l-2 8 12-15h-7l2-7z" fill="none" stroke="#B7791F" stroke-width="1.8"/><text x="1196" y="185" class="small muted">Maintenance aktif</text><text x="1196" y="221" font-size="30" font-weight="800">02</text><text x="1140" y="247" class="tiny muted">Armada sedang ditangani</text>
+    </g>
+    <g id="trip-table" filter="url(#shadow)">
+      <rect x="292" y="292" width="708" height="654" rx="16" class="card"/>
+      <text x="320" y="332" font-size="18" font-weight="800">Perjalanan aktif</text><text x="320" y="356" class="small muted">Pilih perjalanan untuk lihat progres dan posisi terakhir.</text>
+      <rect x="320" y="377" width="390" height="42" rx="9" fill="#F8FAFC" stroke="#DCE3EC"/><circle cx="340" cy="397" r="6" fill="none" stroke="#73849A" stroke-width="1.5"/><path d="M344 401l5 5" stroke="#73849A" stroke-width="1.5"/><text x="358" y="402" class="small muted">Cari DO, nomor perjalanan, atau supir</text>
+      <rect x="836" y="377" width="136" height="42" rx="9" fill="#fff" stroke="#DCE3EC"/><text x="858" y="402" class="small" font-weight="700">Semua status</text>
+      <rect x="320" y="444" width="652" height="44" rx="8" fill="#F2F5F9"/>
+      <g class="mono tiny muted"><text x="336" y="471">PERJALANAN</text><text x="466" y="471">RUTE</text><text x="654" y="471">SUPIR</text><text x="803" y="471">STATUS</text></g>
+      <g id="trip-rows">
+        <line x1="320" y1="544" x2="972" y2="544" class="line"/><line x1="320" y1="604" x2="972" y2="604" class="line"/><line x1="320" y1="664" x2="972" y2="664" class="line"/><line x1="320" y1="724" x2="972" y2="724" class="line"/>
+        <text x="336" y="523" class="label">TRP-2026-0018</text><text x="466" y="523" class="small">Jakarta - Bekasi</text><text x="654" y="523" class="small">Budi Santoso</text><rect x="803" y="504" width="129" height="27" rx="14" fill="#DBEAFE"/><circle cx="818" cy="517" r="4" fill="#2563EB"/><text x="829" y="521" font-size="10" fill="#1E40AF" font-weight="700">Dalam perjalanan</text>
+        <text x="336" y="583" class="label">TRP-2026-0017</text><text x="466" y="583" class="small">Jakarta - Bandung</text><text x="654" y="583" class="small">Siti Rahma</text><rect x="803" y="564" width="91" height="27" rx="14" fill="#FEF3C7"/><circle cx="818" cy="577" r="4" fill="#D99422"/><text x="829" y="581" font-size="10" fill="#92400E" font-weight="700">Ditugaskan</text>
+        <text x="336" y="643" class="label">TRP-2026-0016</text><text x="466" y="643" class="small">Cikarang - Bogor</text><text x="654" y="643" class="small">Andi Pratama</text><rect x="803" y="624" width="100" height="27" rx="14" fill="#DCFCE7"/><circle cx="818" cy="637" r="4" fill="#168657"/><text x="829" y="641" font-size="10" fill="#166534" font-weight="700">Tiba tujuan</text>
+        <text x="336" y="703" class="label">TRP-2026-0015</text><text x="466" y="703" class="small">Depok - Tangerang</text><text x="654" y="703" class="small">Dedi Saputra</text><rect x="803" y="684" width="129" height="27" rx="14" fill="#DBEAFE"/><circle cx="818" cy="697" r="4" fill="#2563EB"/><text x="829" y="701" font-size="10" fill="#1E40AF" font-weight="700">Dalam perjalanan</text>
+      </g>
+      <text x="320" y="762" class="small muted">Data contoh untuk rancangan. Isi tabel berasal dari API saat aplikasi berjalan.</text>
+      <rect x="320" y="786" width="652" height="1" fill="#DCE3EC"/>
+      <text x="320" y="824" class="small muted">Menampilkan 4 dari 18 perjalanan aktif</text><text x="916" y="824" class="small" fill="#2563EB" font-weight="800">Lihat semua</text>
+      <rect x="320" y="858" width="154" height="44" rx="9" fill="#2563EB"/><text x="397" y="885" text-anchor="middle" class="white small" font-weight="800">+ Buat Delivery Order</text>
+    </g>
+    <g id="live-location-panel" filter="url(#shadow)">
+      <rect x="1018" y="292" width="370" height="654" rx="16" class="card"/>
+      <text x="1044" y="332" font-size="18" font-weight="800">Pantauan lokasi</text><text x="1044" y="356" class="small muted">Titik terakhir yang dibagikan supir.</text>
+      <rect x="1044" y="378" width="318" height="376" rx="12" fill="url(#mapBg)"/>
+      <g id="map-lines" fill="none" stroke-linecap="round">
+        <path d="M1048 440C1100 428 1122 468 1170 459s70-32 112-18 51 44 76 47" stroke="#fff" stroke-width="13"/>
+        <path d="M1090 380c8 63 50 76 48 130s-39 64-31 122 58 57 45 120" stroke="#fff" stroke-width="10"/>
+        <path d="M1047 570c47-27 87-16 128 15s74 43 121 24 44-42 65-48" stroke="#C4D6D8" stroke-width="4"/>
+        <path d="M1060 717c42-52 66-86 128-93s103 18 164-27" stroke="#2563EB" stroke-width="5" stroke-dasharray="8 8"/>
+      </g>
+      <g fill="#A8C2B4" opacity=".7"><path d="M1065 410l35-20 20 21-13 18-39 2z"/><path d="M1215 397l37-7 24 24-17 19-39-4z"/><path d="M1060 633l45-14 21 20-12 25-52-5z"/><path d="M1275 615l48-16 23 20-18 26-47-7z"/></g>
+      <g><circle cx="1197" cy="603" r="24" fill="#2563EB" fill-opacity=".18"/><circle cx="1197" cy="603" r="12" fill="#2563EB" stroke="#fff" stroke-width="4"/><path d="M1197 598c-3 0-5 2-5 5 0 4 5 9 5 9s5-5 5-9c0-3-2-5-5-5z" fill="#fff"/></g>
+      <rect x="1060" y="398" width="119" height="30" rx="15" fill="#fff"/><circle cx="1075" cy="413" r="4" fill="#16A36A"/><text x="1087" y="417" class="tiny" font-weight="700">1 lokasi aktif</text>
+      <text x="1044" y="790" class="mono tiny muted">DIPILIH</text><text x="1044" y="818" class="label">TRP-2026-0018 - Budi Santoso</text>
+      <text x="1044" y="843" class="small muted">Diperbarui 2 menit lalu - akurasi 18 m</text>
+      <rect x="1044" y="866" width="318" height="48" rx="9" fill="#EFF6FF"/><text x="1060" y="887" class="small" fill="#1E40AF" font-weight="700">Lokasi bersifat terakhir diterima</text><text x="1060" y="903" class="tiny muted">Supir dapat menghentikan berbagi kapan saja.</text>
+    </g>
+  </g>
+</svg>
