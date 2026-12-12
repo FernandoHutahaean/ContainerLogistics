@@ -12,8 +12,11 @@ class AppConfig {
 
   static const storageBaseUrl = String.fromEnvironment(
     'STORAGE_BASE_URL',
-    defaultValue:
-        'http://10.50.95.129/container-logistics/backend-api/public/storage',
+    defaultValue: String.fromEnvironment(
+      'STORAGE_BASE',
+      defaultValue:
+          'http://10.50.95.129/container-logistics/backend-api/public/storage',
+    ),
   );
 
   static const reverbHost = String.fromEnvironment(

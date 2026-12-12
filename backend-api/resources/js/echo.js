@@ -6,10 +6,11 @@ const config = window.pjlConfig || {};
 const realtime = config.reverb || {};
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
+const isHttps = window.location.protocol === 'https:';
 const realtimeKey = realtime.key || import.meta.env.VITE_REVERB_APP_KEY || '';
 const realtimeHost = window.location.hostname || realtime.host || import.meta.env.VITE_REVERB_HOST || '';
-const realtimePort = Number(realtime.port || import.meta.env.VITE_REVERB_PORT || 8081);
-const isHttps = window.location.protocol === 'https:';
+const configuredPort = Number(realtime.port || import.meta.env.VITE_REVERB_PORT || (isHttps ? 443 : 8081));
+const realtimePort = isHttps && configuredPort === 8081 ? 443 : configuredPort;
 
 window.pjlReverbState = 'disconnected';
 
