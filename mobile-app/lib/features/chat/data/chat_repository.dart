@@ -78,8 +78,13 @@ class ChatRepository {
         .map((m) => ChatMessageItem.fromJson(Map<String, dynamic>.from(m)))
         .toList();
     return ChatThreadData(
-      conversationId: int.tryParse('${conv['id'] ?? 0}') ?? 0,
-      unreadDriver: int.tryParse('${conv['unread_driver'] ?? 0}') ?? 0,
+      conversationId:
+          int.tryParse('${data['conversation_id'] ?? conv['id'] ?? 0}') ?? 0,
+      unreadDriver:
+          int.tryParse(
+            '${data['unread_count'] ?? conv['unread_driver'] ?? 0}',
+          ) ??
+          0,
       messages: list,
     );
   }

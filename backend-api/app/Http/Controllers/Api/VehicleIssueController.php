@@ -22,10 +22,16 @@ class VehicleIssueController extends Controller
     {
         $input = $request->validate([
             'category' => ['required', 'string', 'max:80'],
-            'severity' => ['required', 'string', 'in:normal,tinggi,darurat'],
+            'severity' => ['required', 'string', 'in:rendah,sedang,normal,tinggi,kritis,darurat'],
             'description' => ['required', 'string', 'min:3', 'max:2000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
         ]);
+
+        $normalizedSeverity = match ($input['severity']) {
+            'rendah', 'sedang' => 'normal',
+            'kritis' => 'darurat',
+            default => $input['severity'],
+        };
 
         $driver = $request->user()->driver;
         $order = DeliveryOrder::query()
@@ -44,7 +50,7 @@ class VehicleIssueController extends Controller
             'unit_id' => $unit->id,
             'driver_id' => $driver->id,
             'category' => trim($input['category']),
-            'severity' => $input['severity'],
+            'severity' => $normalizedSeverity,
             'description' => trim($input['description']),
             'photo_path' => $photoPath,
             'status' => 'open',

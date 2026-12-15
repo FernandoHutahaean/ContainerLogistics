@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontReport([\App\Support\ApiException::class]);
         $exceptions->render(function (\App\Support\ApiException $exception, \Illuminate\Http\Request $request) {
             if (! $request->is('api/*')) {
                 return null;

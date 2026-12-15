@@ -22,7 +22,7 @@ class ForcedPasswordChangeTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'Password123!'])
             ->assertRedirect(route('password.first-login'));
         $this->get('/admin/dashboard')->assertRedirect(route('password.first-login'));
-        $this->get(route('password.first-login'))->assertOk()->assertSee('Ganti kata sandi');
+        $this->get(route('password.first-login'))->assertOk()->assertSee('Ganti Kata Sandi');
 
         $this->post(route('password.first-login.update'), [
             'current_password' => 'Password123!',

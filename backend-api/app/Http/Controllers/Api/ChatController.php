@@ -67,6 +67,8 @@ class ChatController extends Controller
             'body' => ['nullable', 'string', 'max:2000'],
             'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'metadata_json' => ['nullable', 'array'],
         ]);
 
@@ -85,6 +87,11 @@ class ChatController extends Controller
         $file = $request->file('attachment') ?: $request->file('photo');
         $attachmentPath = $file ? $file->store('chat-attachments/'.$conversation->id, 'public') : null;
         $type = $input['message_type'] ?? ($attachmentPath ? 'image' : 'text');
+        $metadata = is_array($input['metadata_json'] ?? null) ? $input['metadata_json'] : [];
+        if (isset($input['latitude'], $input['longitude'])) {
+            $metadata['latitude'] = (float) $input['latitude'];
+            $metadata['longitude'] = (float) $input['longitude'];
+        }
 
         $message = ChatMessage::create([
             'conversation_id' => $conversation->id,
@@ -93,7 +100,7 @@ class ChatController extends Controller
             'message_type' => $type,
             'body' => trim((string) ($input['body'] ?? '')),
             'attachment_path' => $attachmentPath,
-            'metadata_json' => $input['metadata_json'] ?? null,
+            'metadata_json' => $metadata ?: null,
         ]);
 
         $conversation->update([
