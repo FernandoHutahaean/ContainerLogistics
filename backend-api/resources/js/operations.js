@@ -133,8 +133,11 @@ function fail(error) {
     const region = $('#alert-region');
     if (region) {
         region.replaceChildren();
-        const note = el('div', 'alert alert-danger', error.message);
-        if (error.payload?.request_id) note.append(el('small', 'cell-muted', `ID dukungan: ${error.payload.request_id}`));
+        const note = el('div', 'alert alert-danger');
+        const copy = el('div', 'alert-copy');
+        copy.append(el('span', 'alert-message', error.message));
+        if (error.payload?.request_id) copy.append(el('small', 'cell-muted', `ID dukungan: ${error.payload.request_id}`));
+        note.append(copy);
         if (error.status === 0 || error.status >= 500) note.append(button('Coba lagi', () => loadPage(), 'button-quiet'));
         region.append(note);
     }
@@ -1010,12 +1013,32 @@ async function confirmOrder(order) {
         await loadPage();
     } catch (error) { fail(error); }
 }
+let availabilityRequestSeq = 0;
+
+function renderAvailabilityError(message, form, requestId = null) {
+    const errorBox = $('#availability-error', form);
+    if (!errorBox) return;
+    errorBox.replaceChildren();
+    const copy = el('div', 'alert-copy');
+    copy.append(el('span', 'alert-message', message));
+    if (requestId) copy.append(el('small', 'cell-muted', `ID dukungan: ${requestId}`));
+    errorBox.append(copy, button('Coba lagi', () => refreshAvailability(form), 'button-quiet'));
+    errorBox.hidden = false;
+}
+
+function clearAvailabilityError(form) {
+    const errorBox = $('#availability-error', form);
+    if (!errorBox) return;
+    errorBox.replaceChildren();
+    errorBox.hidden = true;
+}
+
 function ensureAssignmentDialog() {
     let dialog = $('#assign-dialog');
     if (dialog) return dialog;
     dialog = el('dialog', 'dialog');
     dialog.id = 'assign-dialog';
-    dialog.innerHTML = `<form id="assign-form" class="dialog-form"><div class="dialog-heading"><div><p class="eyebrow">DISPATCH / ASSIGNMENT</p><h2>Penugasan perjalanan</h2><p id="assign-context" class="muted"></p></div><button type="button" class="icon-button" data-close-dialog>Tutup</button></div><input type="hidden" name="item_id"><input type="hidden" name="expected_do_version"><div class="form-grid"><label>Mulai<input name="planned_start_at" type="datetime-local" required></label><label>Selesai<input name="planned_end_at" type="datetime-local" required></label><label>Ukuran<select name="size"><option>20ft</option><option>40ft</option><option>40hc</option></select></label><label>Truk<select name="unit_id" required></select></label><label>Supir<select name="driver_id" required></select></label><label>Kontainer<select name="container_id" required></select></label></div><p class="form-hint" id="availability-hint">Ketersediaan dihitung server.</p><div class="dialog-actions"><button type="button" class="button button-quiet" data-close-dialog>Batal</button><button class="button button-primary" type="submit">Simpan penugasan</button></div></form>`;
+    dialog.innerHTML = `<form id="assign-form" class="dialog-form"><div class="dialog-heading"><div><p class="eyebrow">DISPATCH / ASSIGNMENT</p><h2>Penugasan perjalanan</h2><p id="assign-context" class="muted"></p></div><button type="button" class="button button-quiet button-small dialog-close-btn" data-close-dialog aria-label="Tutup dialog">Tutup</button></div><input type="hidden" name="item_id"><input type="hidden" name="expected_do_version"><div class="form-grid"><label>Mulai<input name="planned_start_at" type="datetime-local" required></label><label>Selesai<input name="planned_end_at" type="datetime-local" required></label><label>Ukuran<select name="size"><option value="20ft">20ft</option><option value="40ft">40ft</option></select></label><label>Truk<select name="unit_id" required></select></label><label>Supir<select name="driver_id" required></select></label><label>Kontainer<select name="container_id" required></select></label></div><p class="form-hint" id="availability-hint">Ketersediaan dihitung server.</p><div class="alert alert-danger" id="availability-error" role="alert" aria-live="polite" hidden></div><div class="dialog-actions"><button type="button" class="button button-quiet" data-close-dialog>Batal</button><button class="button button-primary" type="submit">Simpan penugasan</button></div></form>`;
     document.body.append(dialog);
     return dialog;
 }
@@ -1024,49 +1047,167 @@ async function openAssignment(order, item) {
     const form = $('#assign-form', dialog);
     form.dataset.doId = order.id;
     form.dataset.itemId = item.id;
+    clearAvailabilityError(form);
     $('#assign-context', dialog).textContent = `${order.number} · ${item.cargo_type} · sisa ${item.quantity - item.trips.length} kontainer`;
     form.elements.item_id.value = item.id;
     form.elements.expected_do_version.value = order.version;
-    form.elements.size.value = item.container_size;
-    form.elements.planned_start_at.value = toLocalInput(order.planned_start_at);
-    form.elements.planned_end_at.value = toLocalInput(order.planned_end_at);
-    form.elements.unit_id.replaceChildren(new Option('Pilih waktu terlebih dahulu', ''));
-    form.elements.driver_id.replaceChildren(new Option('Pilih waktu terlebih dahulu', ''));
-    form.elements.container_id.replaceChildren(new Option('Pilih waktu terlebih dahulu', ''));
+    const rawSize = String(item.container_size || order.ukuran_kontainer || '40ft').toLowerCase();
+    form.elements.size.value = ['20ft', '40ft'].includes(rawSize) ? rawSize : '40ft';
+    form.elements.planned_start_at.value = order.planned_start_at ? toLocalInput(order.planned_start_at) : '';
+    form.elements.planned_end_at.value = order.planned_end_at ? toLocalInput(order.planned_end_at) : '';
+    const hasTimes = Boolean(form.elements.planned_start_at.value && form.elements.planned_end_at.value);
+    const placeholder = hasTimes ? 'Memuat ketersediaan...' : 'Pilih waktu terlebih dahulu';
+    ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+        const select = form.elements[field];
+        select.replaceChildren(new Option(placeholder, ''));
+        select.disabled = !hasTimes;
+    });
+    if ($('#availability-hint', form)) {
+        $('#availability-hint', form).textContent = hasTimes ? 'Memeriksa ketersediaan dari server...' : 'Pilih waktu mulai dan selesai terlebih dahulu.';
+    }
     dialog.showModal();
-    await refreshAvailability(form);
+    if (hasTimes) {
+        await refreshAvailability(form);
+    }
 }
 async function refreshAvailability(form) {
-    if (!form.elements.planned_start_at.value || !form.elements.planned_end_at.value) return;
-    const query = new URLSearchParams({ start: new Date(form.elements.planned_start_at.value).toISOString(), end: new Date(form.elements.planned_end_at.value).toISOString(), size: form.elements.size.value });
+    const startRaw = form.elements.planned_start_at.value;
+    const endRaw = form.elements.planned_end_at.value;
+    const hint = $('#availability-hint', form);
+    clearAvailabilityError(form);
+
+    if (!startRaw || !endRaw) {
+        ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+            const select = form.elements[field];
+            select.replaceChildren(new Option('Pilih waktu terlebih dahulu', ''));
+            select.disabled = true;
+        });
+        if (hint) hint.textContent = 'Pilih waktu mulai dan selesai terlebih dahulu.';
+        return;
+    }
+
+    const startDate = new Date(startRaw);
+    const endDate = new Date(endRaw);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+        ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+            const select = form.elements[field];
+            select.replaceChildren(new Option('Format waktu tidak valid', ''));
+            select.disabled = true;
+        });
+        if (hint) hint.textContent = 'Format tanggal/waktu tidak valid.';
+        return;
+    }
+    if (endDate <= startDate) {
+        ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+            const select = form.elements[field];
+            select.replaceChildren(new Option('Waktu selesai harus setelah mulai', ''));
+            select.disabled = true;
+        });
+        if (hint) hint.textContent = 'Waktu selesai harus lebih akhir dari waktu mulai.';
+        return;
+    }
+
+    const reqId = ++availabilityRequestSeq;
+    ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+        const select = form.elements[field];
+        select.replaceChildren(new Option('Memuat ketersediaan...', ''));
+        select.disabled = true;
+    });
+    if (hint) hint.textContent = 'Memeriksa ketersediaan armada, supir, dan kontainer...';
+
+    const query = new URLSearchParams({
+        start: startDate.toISOString(),
+        end: endDate.toISOString(),
+        size: form.elements.size.value,
+    });
     try {
         const result = await api(`/availability?${query}`);
-        const sets = [['unit_id', result.data.units, 'license_plate'], ['driver_id', result.data.drivers, 'name'], ['container_id', result.data.containers, 'number']];
-        sets.forEach(([field, records, label]) => {
+        if (reqId !== availabilityRequestSeq) return;
+        const data = result?.data || {};
+        const sets = [
+            ['unit_id', Array.isArray(data.units) ? data.units : [], 'license_plate', 'truk'],
+            ['driver_id', Array.isArray(data.drivers) ? data.drivers : [], 'name', 'supir'],
+            ['container_id', Array.isArray(data.containers) ? data.containers : [], 'number', 'kontainer'],
+        ];
+        const summary = [];
+        sets.forEach(([field, records, label, noun]) => {
             const select = form.elements[field];
-            select.replaceChildren(new Option('Pilih sumber daya tersedia', ''));
-            records.filter(record => record.available).forEach(record => select.add(new Option(record[label], record.id)));
-            records.filter(record => !record.available).forEach(record => select.add(new Option(`${record[label]} · ${record.reason}`, '', false, false)));
+            const available = records.filter(record => record.available);
+            const unavailable = records.filter(record => !record.available);
+            const placeholder = available.length
+                ? `Pilih ${noun} tersedia`
+                : `Tidak ada ${noun} tersedia pada rentang waktu ini`;
+            select.replaceChildren(new Option(placeholder, ''));
+            available.forEach(record => select.add(new Option(record[label], record.id)));
+            unavailable.forEach(record => {
+                const option = new Option(`${record[label]} · ${record.reason || 'Tidak tersedia'}`, '');
+                option.disabled = true;
+                select.add(option);
+            });
+            select.disabled = false;
+            summary.push(`${available.length} ${noun}`);
         });
-        $('#availability-hint').textContent = 'Pilihan tersedia berasal dari server; pilihan tidak tersedia menampilkan alasannya.';
-    } catch (error) { fail(error); }
+        if (hint) {
+            hint.textContent = `Tersedia: ${summary.join(', ')}. Pilihan tidak tersedia menampilkan alasannya.`;
+        }
+    } catch (error) {
+        if (reqId !== availabilityRequestSeq) return;
+        if (error.status === 401 || error.status === 419) {
+            window.location.assign(loginUrl);
+            return;
+        }
+        ['unit_id', 'driver_id', 'container_id'].forEach(field => {
+            const select = form.elements[field];
+            select.replaceChildren(new Option('Gagal memuat ketersediaan dari server', ''));
+            select.disabled = true;
+        });
+        if (hint) hint.textContent = 'Gagal memuat ketersediaan dari server. Silakan coba lagi.';
+        renderAvailabilityError(error.message || 'Gagal memuat ketersediaan dari server.', form, error.payload?.request_id);
+    }
 }
 async function saveAssignment(event) {
     event.preventDefault();
     const form = event.target;
+    clearAvailabilityError(form);
+    const unitId = Number(form.elements.unit_id.value);
+    const driverId = Number(form.elements.driver_id.value);
+    const containerId = Number(form.elements.container_id.value);
+    if (!unitId || !driverId || !containerId) {
+        renderAvailabilityError('Pilih truk, supir, dan kontainer yang tersedia sebelum menyimpan.', form);
+        return;
+    }
+    const startDate = new Date(form.elements.planned_start_at.value);
+    const endDate = new Date(form.elements.planned_end_at.value);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+        renderAvailabilityError('Rentang waktu penugasan tidak valid. Waktu selesai harus setelah mulai.', form);
+        return;
+    }
     const body = {
-        unit_id: Number(form.elements.unit_id.value), driver_id: Number(form.elements.driver_id.value), container_id: Number(form.elements.container_id.value),
-        planned_start_at: new Date(form.elements.planned_start_at.value).toISOString(), planned_end_at: new Date(form.elements.planned_end_at.value).toISOString(),
+        unit_id: unitId, driver_id: driverId, container_id: containerId,
+        planned_start_at: startDate.toISOString(), planned_end_at: endDate.toISOString(),
         expected_do_version: Number(form.elements.expected_do_version.value),
     };
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     try {
         const result = await api(`/delivery-order-items/${form.elements.item_id.value}/assignments`, { method: 'POST', body, key: uuid() });
         $('#assign-dialog').close();
         toast(`Ditugaskan: ${result.data.no_surat_jalan_pjl || result.data.number}. Surat Jalan tersedia pada Detail DO.`);
         await loadPage();
     } catch (error) {
+        if (error.status === 401 || error.status === 419) {
+            window.location.assign(loginUrl);
+            return;
+        }
         if (error.status === 409) await refreshAvailability(form);
-        fail(error);
+        const validationMessages = Object.values(error.payload?.errors || {}).flat();
+        const message = error.status === 422 && validationMessages.length
+            ? validationMessages.join(' ')
+            : (error.message || 'Gagal menyimpan penugasan.');
+        renderAvailabilityError(message, form, error.payload?.request_id);
+        toast(message, 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 

@@ -27,7 +27,7 @@ class AssignmentService
             $order = DeliveryOrder::query()->whereKey($itemReference->delivery_order_id)->lockForUpdate()->firstOrFail();
             $item = DeliveryOrderItem::query()->whereKey($itemId)->lockForUpdate()->firstOrFail();
 
-            if ($input['expected_do_version'] !== $order->version) {
+            if ((int) $input['expected_do_version'] !== (int) $order->version) {
                 throw new ApiException('Delivery Order berubah. Muat ulang sebelum menugaskan.', 'STALE_VERSION');
             }
             if (! in_array($order->status, ['confirmed', 'in_progress'], true)) {
@@ -68,7 +68,7 @@ class AssignmentService
                 'occurred_at' => now(),
                 'client_event_id' => (string) Str::uuid(),
             ]);
-            $driver->user->notifications()->create([
+            $driver->user?->notifications()->create([
                 'id' => (string) Str::uuid(),
                 'type' => 'do_assigned',
                 'data' => [
@@ -100,15 +100,17 @@ class AssignmentService
         if ($unit->administrative_status !== 'active') {
             throw new ApiException('Truk tidak aktif.', 'UNIT_INACTIVE');
         }
+        $endLocalDate = $end->setTimezone(config('company.timezone', 'Asia/Jakarta'))->toDateString();
         if (! $unit->inspection_valid_until || ! $unit->registration_valid_until
-            || $unit->inspection_valid_until->lt($end->toDateString()) || $unit->registration_valid_until->lt($end->toDateString())) {
+            || $unit->inspection_valid_until->lt($endLocalDate) || $unit->registration_valid_until->lt($endLocalDate)) {
             throw new ApiException('Dokumen truk belum lengkap atau kedaluwarsa.', 'UNIT_DOCUMENT_EXPIRED');
         }
         if ($unit->supported_container_size !== $item->container_size || $container->size !== $item->container_size) {
             throw new ApiException('Ukuran truk, kontainer, dan muatan tidak sesuai.', 'CONTAINER_SIZE_MISMATCH');
         }
-        if (! $driver->is_active || ! $driver->user->is_active || $driver->license_expires_at->lt($end->toDateString())) {
-            throw new ApiException('Supir tidak aktif atau SIM tidak berlaku sampai perjalanan selesai.', 'DRIVER_UNAVAILABLE');
+        $licenseExpiry = $driver->license_expires_at ?: $driver->masa_berlaku_sim;
+        if (! $driver->is_active || ! $driver->user?->is_active || ! $licenseExpiry || $licenseExpiry->lt($endLocalDate)) {
+            throw new ApiException('Supir tidak aktif atau SIM belum diisi / tidak berlaku sampai perjalanan selesai.', 'DRIVER_UNAVAILABLE');
         }
         if (! $container->is_active || $container->condition_status !== 'good') {
             throw new ApiException('Kontainer tidak aktif atau kondisinya tidak layak.', 'CONTAINER_UNAVAILABLE');
@@ -144,7 +146,7 @@ class AssignmentService
         }
 
         $maintenanceConflict = DB::table('maintenances')->where('unit_id', $unitId)
-            ->whereIn('status', ['scheduled', 'in_progress'])
+            ->whereIn('status', ['scheduled', 'in_progress', 'sedang_servis'])
             ->where(function ($query) use ($start, $bufferedEnd) {
                 $query->where('scheduled_start_at', '<', $bufferedEnd)->where('scheduled_end_at', '>', $start);
             })->exists();
